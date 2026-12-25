@@ -16,10 +16,11 @@ import { UnitToggle } from "./components/navigation/UnitToggle";
 import { LanguageSelector } from "./components/navigation/LanguageSelector";
 import { LiveNewsTicker } from "./components/news/LiveNewsTicker";
 import { LiveWeatherNewsSection } from "./components/news/LiveWeatherNewsSection";
+import { LocalNewsReporterDesk } from "./components/news/LocalNewsReporterDesk";
 import { WeatherArticleModal } from "./components/news/WeatherArticleModal";
 import type { WeatherNewsArticle } from "./services/weatherNewsService";
 import { useLanguage } from "./context/LanguageContext";
-import { translateCondition, formatLocalizedNumber } from "./services/i18n";
+import { translateCondition, formatLocalizedNumber, localizeLocationName } from "./services/i18n";
 import { computeHyperlocalNowcast, type NowcastAlert } from "./services/nowcastAlertService";
 import { evaluateGroundTruthCalibration, type GroundTruthCalibration } from "./services/groundTruthService";
 import { CrowdFeedbackService } from "./services/crowdFeedbackService";
@@ -192,23 +193,23 @@ export function App() {
       {/* Main Content Area */}
       <div className="relative z-10 w-full max-w-6xl mx-auto px-4 py-6 md:py-8 flex flex-col gap-5">
         {/* Top Navbar */}
-        <header className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 self-start md:self-auto">
+        <header className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4 w-full">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <div className="p-2.5 rounded-2xl bg-sky-500/20 text-sky-400 border border-sky-500/30 shadow-lg shadow-sky-500/10 shrink-0">
               <CloudLightning size={24} />
             </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-white block">
+            <div className="min-w-0">
+              <span className="text-lg font-bold tracking-tight text-white block truncate">
                 {t("appName")}
               </span>
-              <span className="text-xs text-slate-400 block -mt-0.5">
+              <span className="text-xs text-slate-400 block -mt-0.5 truncate max-w-[240px] sm:max-w-[320px] xl:max-w-[380px]">
                 {t("appTagline")}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end flex-wrap">
-            <div className="flex-1 md:w-80 lg:w-96 min-w-[220px]">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end min-w-0">
+            <div className="w-full sm:w-64 lg:w-64 xl:w-80 min-w-0">
               <SearchBar
                 onSelectCity={selectLocation}
                 onRequestGeolocation={handleUseGeolocation}
@@ -216,14 +217,14 @@ export function App() {
                 recentSearches={recentSearches}
               />
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap sm:flex-nowrap">
               <button
                 onClick={() => setIsReportModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition-all hover:scale-105 shadow-md shadow-indigo-500/10"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition-all hover:scale-105 shadow-md shadow-indigo-500/10 whitespace-nowrap"
                 title={t("reportWeather")}
               >
-                <Users size={15} />
-                <span className="hidden sm:inline">{t("reportWeather")}</span>
+                <Users size={15} className="shrink-0" />
+                <span className="hidden xl:inline">{t("reportWeather")}</span>
               </button>
               <LanguageSelector />
               <UnitToggle unit={unit} onChange={setUnit} />
@@ -275,7 +276,7 @@ export function App() {
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-sky-400 bg-sky-500/10 px-3 py-1.5 rounded-xl border border-sky-500/20">
               <span className="text-slate-400">{t("activeCounty")}:</span>
               <span className="font-semibold truncate max-w-[180px]">
-                {currentCoords.county || currentCoords.city}
+                {localizeLocationName(currentCoords.county || currentCoords.city, currentLang)}
               </span>
             </div>
           )}
@@ -335,6 +336,7 @@ export function App() {
                   isCalibrated={autoCorrectEnabled && !!groundTruthCalibration?.discrepancyDetected}
                   stationCode={groundTruthCalibration?.station?.stationCode}
                   crowdVerifiedCount={crowdConsensus.hasConsensus ? crowdConsensus.verifiedUserCount : undefined}
+                  onOpenNewsReport={() => setActiveTab("news")}
                 />
 
                 <HourlyForecast
@@ -342,46 +344,36 @@ export function App() {
                   formatTemp={localizedFormatTemp}
                 />
 
-                {/* Meteorological Indicators Grid */}
+                {/* Air Quality Index Observatory Card */}
                 <WeatherMetrics
                   weather={effectiveWeather || weatherData.current}
                   formatSpeed={localizedFormatSpeed}
+                  variant="aqi"
                 />
               </div>
 
-              {/* Right Column: 5-Day Forecast & Live News Teaser (5 columns on large) */}
+              {/* Right Column: 5-Day Forecast, Local News Reporter Desk & Weather Metrics */}
               <div className="lg:col-span-5 flex flex-col gap-6">
                 <DailyForecast
                   daily={weatherData.daily}
                   formatTemp={localizedFormatTemp}
                 />
 
-                {/* Live News Spotlight Teaser Card */}
-                <div
-                  onClick={() => setActiveTab("news")}
-                  className="glass-panel rounded-3xl p-6 backdrop-blur-xl border border-rose-500/30 hover:border-rose-500/50 cursor-pointer transition-all bg-gradient-to-br from-rose-950/20 to-sky-950/20 group"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
-                      <span className="text-xs font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
-                        <Radio size={14} />
-                        {t("newsDeskTitle")}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-sky-400 group-hover:underline">
-                      {t("openReport")} →
-                    </span>
-                  </div>
+                {/* Day-to-Day Local News Reporter Desk */}
+                <LocalNewsReporterDesk
+                  weather={effectiveWeather || weatherData.current}
+                  daily={weatherData.daily}
+                  unit={unit}
+                  onOpenReportModal={() => setIsReportModalOpen(true)}
+                  compact={true}
+                />
 
-                  <h4 className="text-sm md:text-base font-semibold text-white group-hover:text-rose-200 transition-colors">
-                    {t("synopticBulletinFor")} {weatherData.current.city}
-                    {weatherData.current.county ? ` (${weatherData.current.county})` : ""}
-                  </h4>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed line-clamp-2">
-                    {t("spotlightSubtitle")}
-                  </p>
-                </div>
+                {/* Meteorological Indicators Grid - Placed directly below Jigani Local News Channel as requested */}
+                <WeatherMetrics
+                  weather={effectiveWeather || weatherData.current}
+                  formatSpeed={localizedFormatSpeed}
+                  variant="indicators"
+                />
 
                 {/* Atmospheric Summary Card */}
                 <div className="glass-panel rounded-3xl p-6 backdrop-blur-xl border border-white/10 text-xs text-slate-300 leading-relaxed space-y-3">
@@ -391,8 +383,15 @@ export function App() {
                   </div>
                   <p>
                     <strong className="text-white">{t("today")}</strong> -{" "}
-                    <strong className="text-white">{weatherData.current.city}</strong>
-                    {weatherData.current.county ? ` (${weatherData.current.county})` : ""}:{" "}
+                    <strong className="text-white">
+                      {localizeLocationName(
+                        (weatherData.current.city.toLowerCase() === "united states" && weatherData.current.district)
+                          ? weatherData.current.district
+                          : weatherData.current.city,
+                        currentLang
+                      )}
+                    </strong>
+                    {weatherData.current.county ? ` (${localizeLocationName(weatherData.current.county, currentLang)})` : ""}:{" "}
                     {translateCondition(weatherData.current.description, currentLang)}.{" "}
                     {t("feelsLike")}: <strong className="text-white">{localizedFormatTemp(weatherData.current.feelsLike)}</strong>,{" "}
                     {t("today")}: <strong className="text-white">{localizedFormatTemp((effectiveWeather || weatherData.current).temp)}</strong> (
@@ -411,7 +410,12 @@ export function App() {
             /* Live Weather News Report View */
             <LiveWeatherNewsSection
               weather={effectiveWeather || weatherData.current}
+              daily={weatherData.daily}
               unit={unit}
+              pinnedCities={pinnedCities}
+              onSelectCity={selectLocation}
+              onBackToForecast={() => setActiveTab("forecast")}
+              onOpenReportModal={() => setIsReportModalOpen(true)}
             />
           )
         ) : (

@@ -4,6 +4,7 @@ import { Radio, ChevronRight, AlertTriangle } from "lucide-react";
 import type { CurrentWeather } from "../../../convex/weather/types";
 import { getLocalizedNewsArticles, type WeatherNewsArticle } from "../../services/weatherNewsService";
 import { useLanguage } from "../../context/LanguageContext";
+import { formatLocalizedTimeAgo, getSeverityLabel } from "../../services/i18n";
 
 interface LiveNewsTickerProps {
   onSelectArticle: (article: WeatherNewsArticle) => void;
@@ -50,7 +51,7 @@ export const LiveNewsTicker: React.FC<LiveNewsTickerProps> = ({
         </div>
 
         {/* Headline cycler */}
-        <div className="overflow-hidden h-5 flex items-center flex-1">
+        <div className="overflow-hidden min-h-[1.5rem] py-0.5 flex items-center flex-1">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeArticle.id}
@@ -63,13 +64,13 @@ export const LiveNewsTicker: React.FC<LiveNewsTickerProps> = ({
             >
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-amber-300 shrink-0 flex items-center gap-1">
                 <AlertTriangle size={10} />
-                {activeArticle.severity}
+                {getSeverityLabel(activeArticle.severity, currentLang)}
               </span>
               <span className="text-slate-200 font-medium truncate">
                 {activeArticle.title}
               </span>
               <span className="text-slate-400 text-[11px] hidden sm:inline shrink-0">
-                • {activeArticle.region} ({activeArticle.publishedTime})
+                • {activeArticle.region} ({formatLocalizedTimeAgo(activeArticle.publishedTime, currentLang)})
               </span>
             </motion.div>
           </AnimatePresence>

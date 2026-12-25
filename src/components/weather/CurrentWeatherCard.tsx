@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Bookmark, BookmarkCheck, ArrowUp, ArrowDown, MapPin, RefreshCw, Users, CheckCircle2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, ArrowUp, ArrowDown, MapPin, RefreshCw, Users, CheckCircle2, Radio } from "lucide-react";
 import type { CurrentWeather } from "../../../convex/weather/types";
 import { WeatherIcon } from "./WeatherIcon";
 import { useLanguage } from "../../context/LanguageContext";
@@ -18,6 +18,7 @@ interface CurrentWeatherCardProps {
   isCalibrated?: boolean;
   stationCode?: string;
   crowdVerifiedCount?: number;
+  onOpenNewsReport?: () => void;
 }
 
 function cleanFullAddress(addr: string, lang: string): string {
@@ -44,6 +45,7 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
   isCalibrated = false,
   stationCode,
   crowdVerifiedCount,
+  onOpenNewsReport,
 }) => {
   const { currentLang, currentMeta, t } = useLanguage();
 
@@ -54,17 +56,23 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
   const translatedDesc = translateCondition(weather.description, currentLang);
 
   // Guard against inverted Country/City where country name was saved as city
+  const isCoordinatesInIndia = weather.lat >= 6 && weather.lat <= 38 && weather.lon >= 68 && weather.lon <= 98;
   const isCityCountryName =
-    weather.city &&
-    weather.country &&
-    (weather.city.trim().toLowerCase() === weather.country.trim().toLowerCase() ||
-      weather.city.trim().toLowerCase() === "united states" ||
-      weather.city.trim().toLowerCase() === "india");
+    (weather.city &&
+      (weather.city.trim().toLowerCase() === "united states" ||
+        weather.city.trim().toLowerCase() === "india" ||
+        (weather.country && weather.city.trim().toLowerCase() === weather.country.trim().toLowerCase()))) ||
+    (isCoordinatesInIndia && (weather.city || "").toLowerCase().includes("united states"));
 
-  const effectiveCityName =
-    isCityCountryName && (weather.district || weather.county)
-      ? (weather.district || weather.county || weather.city)
-      : weather.city;
+  let effectiveCityName = weather.city;
+  if (isCityCountryName) {
+    if (weather.district) effectiveCityName = weather.district;
+    else if (weather.county) effectiveCityName = weather.county;
+    else if (isCoordinatesInIndia) effectiveCityName = "Bengaluru";
+    else if (weather.state) effectiveCityName = weather.state;
+  }
+
+  const effectiveCountry = isCoordinatesInIndia ? "India" : weather.country;
 
   // Localized location names
   const localizedCity = localizeLocationName(effectiveCityName, currentLang);
@@ -77,8 +85,8 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
   const localizedState = weather.state && weather.state.toLowerCase() !== effectiveCityName.toLowerCase()
     ? localizeLocationName(weather.state, currentLang)
     : "";
-  const localizedCountry = weather.country && weather.country.toLowerCase() !== effectiveCityName.toLowerCase() && weather.country.toLowerCase() !== (weather.state || "").toLowerCase()
-    ? localizeLocationName(weather.country, currentLang)
+  const localizedCountry = effectiveCountry && effectiveCountry.toLowerCase() !== effectiveCityName.toLowerCase() && effectiveCountry.toLowerCase() !== (weather.state || "").toLowerCase()
+    ? localizeLocationName(effectiveCountry, currentLang)
     : "";
 
   const isIndia =
@@ -131,60 +139,71 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
     >
       {/* Top Header: Location, Action Buttons, Date & Time */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 relative z-10">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <MapPin size={20} className="text-sky-400 shrink-0" />
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white m-0">
               {localizedCity}
             </h1>
             {localizedDistrict && localizedDistrict !== localizedCity && (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium whitespace-nowrap">
                 {localizedDistrict}
               </span>
             )}
             {localizedCounty && localizedCounty !== localizedCity && localizedCounty !== localizedDistrict && (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-medium">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-medium whitespace-nowrap">
                 {localizedCounty}
               </span>
             )}
             {weather.postcode && (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-medium">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-medium whitespace-nowrap">
                 {formatLocalizedNumber(weather.postcode, currentLang)}
               </span>
             )}
             {localizedState && localizedState !== localizedCity && localizedState !== localizedDistrict && (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-medium">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-medium whitespace-nowrap">
                 {localizedState}
               </span>
             )}
             {localizedCountry && localizedCountry !== localizedCity && localizedCountry !== localizedState && (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/80 font-medium">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/80 font-medium whitespace-nowrap">
                 {localizedCountry}
               </span>
             )}
           </div>
           {weather.fullAddress && weather.fullAddress !== weather.city && (
-            <p className="text-xs text-sky-300/80 font-medium mb-1 line-clamp-1">
+            <p className="text-xs text-sky-300/80 font-medium mb-1 truncate">
               📍 {cleanFullAddress(weather.fullAddress, currentLang)}
             </p>
           )}
-          <p className="text-xs md:text-sm text-slate-400 font-medium flex items-center gap-2 flex-wrap">
-            <span className="whitespace-nowrap">{currentDate}</span>
+          <p className="text-xs md:text-sm text-slate-400 font-medium flex items-center gap-2 whitespace-nowrap mt-1">
+            <span>{currentDate}</span>
             <span className="opacity-40">•</span>
-            <span className="text-slate-300 font-mono whitespace-nowrap">{currentTime}</span>
+            <span className="text-slate-300 font-mono">{currentTime}</span>
           </p>
         </div>
 
         {/* Action Buttons Toolbar */}
-        <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+        <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-auto">
+          {onOpenNewsReport && (
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={onOpenNewsReport}
+              title={t("liveNewsReport")}
+              className="h-9 w-9 flex items-center justify-center rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 shadow-sm transition-all"
+            >
+              <Radio size={15} className="text-rose-400 animate-pulse" />
+            </motion.button>
+          )}
+
           {onOpenReportModal && (
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={onOpenReportModal}
               title={t("reportWeather")}
-              className="h-10 px-3.5 flex items-center gap-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold whitespace-nowrap shadow-sm transition-all"
+              className="h-9 px-3 flex items-center gap-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold whitespace-nowrap shadow-sm transition-all"
             >
-              <Users size={15} className="shrink-0" />
+              <Users size={14} className="shrink-0" />
               <span>{t("reportWeather")}</span>
             </motion.button>
           )}
@@ -194,9 +213,9 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
               whileTap={{ rotate: 180 }}
               onClick={onRefresh}
               title={t("refreshWeather")}
-              className="h-10 w-10 flex items-center justify-center rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors border border-white/10"
+              className="h-9 w-9 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors border border-white/10"
             >
-              <RefreshCw size={17} />
+              <RefreshCw size={15} />
             </motion.button>
           )}
 
@@ -204,60 +223,61 @@ export const CurrentWeatherCard: React.FC<CurrentWeatherCardProps> = ({
             whileTap={{ scale: 0.85 }}
             onClick={onTogglePin}
             title={isPinned ? t("unpinCity") : t("pinCity")}
-            className={`h-10 w-10 flex items-center justify-center rounded-2xl transition-all border ${
+            className={`h-9 w-9 flex items-center justify-center rounded-xl transition-all border ${
               isPinned
                 ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
                 : "bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border-white/10"
             }`}
           >
-            {isPinned ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+            {isPinned ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
           </motion.button>
         </div>
       </div>
 
-      {/* Main Temperature & Weather Condition Display */}
-      <div className="my-6 flex flex-wrap items-center justify-between gap-4 relative z-10">
-        {/* Left Side: Big Temperature + High/Low & Feels Like */}
-        <div className="flex items-center gap-4 shrink-0">
-          <motion.div
-            key={weather.temp}
-            initial={{ scale: 0.95, opacity: 0.8 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-6xl sm:text-7xl lg:text-8xl font-light tracking-tighter text-white font-sans shrink-0"
-          >
-            {formatTemp(weather.temp)}
-          </motion.div>
+      {/* Main Temperature Display */}
+      <div className="mt-6 mb-4 flex items-center gap-4 flex-wrap relative z-10">
+        <motion.div
+          key={weather.temp}
+          initial={{ scale: 0.95, opacity: 0.8 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="text-6xl sm:text-7xl lg:text-8xl font-light tracking-tighter text-white font-sans shrink-0"
+        >
+          {formatTemp(weather.temp)}
+        </motion.div>
 
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-300 whitespace-nowrap">
-              <span className="flex items-center text-emerald-400">
-                <ArrowUp size={14} className="mr-0.5" />
-                {formatTemp(weather.tempMax)}
-              </span>
-              <span className="text-slate-500">•</span>
-              <span className="flex items-center text-sky-400">
-                <ArrowDown size={14} className="mr-0.5" />
-                {formatTemp(weather.tempMin)}
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 font-medium whitespace-nowrap">
-              {t("feelsLike")} <span className="text-white font-semibold">{formatTemp(weather.feelsLike)}</span>
-            </p>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-300">
+            <span className="flex items-center text-emerald-400">
+              <ArrowUp size={14} className="mr-0.5" />
+              {formatTemp(weather.tempMax)}
+            </span>
+            <span className="text-slate-500">•</span>
+            <span className="flex items-center text-sky-400">
+              <ArrowDown size={14} className="mr-0.5" />
+              {formatTemp(weather.tempMin)}
+            </span>
           </div>
+          <p className="text-xs text-slate-300 font-medium">
+            {t("feelsLike")} <span className="text-white font-semibold">{formatTemp(weather.feelsLike)}</span>
+          </p>
         </div>
+      </div>
 
-        {/* Right Side: Weather Condition Box */}
-        <div className="flex items-center gap-3.5 bg-white/5 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10 shrink-0 shadow-sm">
-          <WeatherIcon condition={weather.condition} iconCode={weather.icon} size={42} />
-          <div className="min-w-0">
-            <div className="text-base sm:text-lg font-bold text-white capitalize leading-snug whitespace-nowrap">
+      {/* Weather Condition Box - Placed cleanly beneath temperature exactly as in user image */}
+      <div className="mb-5 relative z-10">
+        <div className="inline-flex items-center gap-3.5 bg-white/5 backdrop-blur-md px-5 py-3.5 rounded-2xl border border-white/10 shadow-sm max-w-full">
+          <div className="shrink-0 flex items-center justify-center">
+            <WeatherIcon condition={weather.condition} iconCode={weather.icon} size={40} />
+          </div>
+          <div className="min-w-0 pr-2">
+            <div className="text-base sm:text-lg font-bold text-white capitalize leading-tight whitespace-nowrap">
               {translatedCondition}
             </div>
-            <div className="text-xs text-slate-300 font-medium mt-0.5 whitespace-nowrap">
-              {translatedDesc && translatedDesc.toLowerCase() !== translatedCondition.toLowerCase()
-                ? translatedDesc
-                : (weather.cloudiness !== undefined
-                    ? `${currentLang === "kn" ? "ಮೋಡದ ಪ್ರಮಾಣ" : "Cloud Cover"}: ${formatLocalizedNumber(weather.cloudiness, currentLang)}%`
+            <div className="text-xs text-slate-300 font-medium mt-1 leading-tight whitespace-nowrap">
+              {weather.cloudiness !== undefined
+                ? `${t("cloudCover")}: ${formatLocalizedNumber(weather.cloudiness, currentLang)}%`
+                : (translatedDesc && translatedDesc.trim().toLowerCase() !== translatedCondition.trim().toLowerCase()
+                    ? translatedDesc
                     : "")}
             </div>
           </div>

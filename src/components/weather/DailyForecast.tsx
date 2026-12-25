@@ -29,11 +29,7 @@ export const DailyForecast = ({
     <div className="glass-panel rounded-3xl p-6 backdrop-blur-xl border border-white/10">
       <div className="flex items-center gap-2 mb-4 text-slate-300 font-medium text-sm">
         <Calendar size={16} className="text-sky-400" />
-        <span>
-          {currentLang === "kn"
-            ? `${formatLocalizedNumber(daily.length, currentLang)} ದಿನಗಳ ಮುನ್ಸೂಚನೆ`
-            : `${daily.length}-Day Forecast`}
-        </span>
+        <span>{t("dailyForecast")}</span>
       </div>
 
       <div className="space-y-3">

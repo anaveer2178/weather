@@ -3,6 +3,7 @@ import { Bookmark, X } from "lucide-react";
 import type { PinnedCity } from "../../hooks/useWeather";
 import type { GeoLocationResult } from "../../../convex/weather/types";
 import { useLanguage } from "../../context/LanguageContext";
+import { localizeLocationName } from "../../services/i18n";
 
 interface PinnedCitiesBarProps {
   pinnedCities: PinnedCity[];
@@ -17,7 +18,7 @@ export const PinnedCitiesBar = ({
   onSelectCity,
   onRemoveCity,
 }: PinnedCitiesBarProps) => {
-  const { t } = useLanguage();
+  const { currentLang, t } = useLanguage();
   if (pinnedCities.length === 0) return null;
 
   return (
@@ -57,10 +58,10 @@ export const PinnedCitiesBar = ({
                       : "bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5"
                   }`}
                 >
-                  <span>{city.name}</span>
+                  <span>{localizeLocationName(city.name, currentLang)}</span>
                   {city.country && (
                     <span className="text-[10px] text-slate-400 opacity-80">
-                      {city.country}
+                      {localizeLocationName(city.country, currentLang)}
                     </span>
                   )}
                 </button>

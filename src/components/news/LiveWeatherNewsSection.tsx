@@ -1,97 +1,57 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
   Radio,
-  Volume2,
-  VolumeX,
-  Play,
-  Square,
-  ShieldAlert,
-  Wind,
-  Thermometer,
-  CloudRain,
-  Gauge,
-  Car,
-  CheckCircle,
-  Copy,
-  Check,
   Search,
   ExternalLink,
   Flame,
   Snowflake,
   Compass,
+  MapPin,
+  ArrowLeft,
+  ShieldAlert,
+  Wind,
 } from "lucide-react";
-import type { CurrentWeather } from "../../../convex/weather/types";
+import type { CurrentWeather, DailyForecastItem } from "../../../convex/weather/types";
 import {
-  generateLocationNewsReport,
   getLocalizedNewsArticles,
-  audioBroadcast,
   type WeatherNewsArticle,
 } from "../../services/weatherNewsService";
 import { WeatherArticleModal } from "./WeatherArticleModal";
+import { LocalNewsReporterDesk } from "./LocalNewsReporterDesk";
+import { SurroundingAreasDesk } from "./SurroundingAreasDesk";
 import { useLanguage } from "../../context/LanguageContext";
+import { formatLocalizedTimeAgo, getSeverityLabel, localizeLocationName } from "../../services/i18n";
 
 interface LiveWeatherNewsSectionProps {
   weather: CurrentWeather;
+  daily?: DailyForecastItem[];
   unit: "metric" | "imperial";
+  pinnedCities?: { id: string; name: string; country: string; lat: number; lon: number; county?: string; state?: string }[];
+  onSelectCity?: (loc: { lat: number; lon: number; name: string; country: string; county?: string; state?: string }) => void;
+  onBackToForecast?: () => void;
+  onOpenReportModal?: () => void;
 }
 
 export const LiveWeatherNewsSection: React.FC<LiveWeatherNewsSectionProps> = ({
   weather,
+  daily,
   unit,
+  pinnedCities,
+  onSelectCity,
+  onBackToForecast,
+  onOpenReportModal,
 }) => {
-  const { currentLang, currentMeta, t } = useLanguage();
+  const { currentLang, t } = useLanguage();
 
-  const report = useMemo(
-    () => generateLocationNewsReport(weather, unit, currentLang),
-    [weather, unit, currentLang]
+  const locationDisplayName = useMemo(
+    () => localizeLocationName(weather.district || weather.city || weather.county || "Local Area", currentLang),
+    [weather.district, weather.city, weather.county, currentLang]
   );
 
   const [selectedArticle, setSelectedArticle] = useState<WeatherNewsArticle | null>(null);
   const [newsFilter, setNewsFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [copied, setCopied] = useState(false);
-
-  // Audio broadcast state
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-
-  // Clean up audio on unmount
-  useEffect(() => {
-    return () => {
-      audioBroadcast.stop();
-    };
-  }, []);
-
-  const handleToggleAudio = () => {
-    if (isPlayingAudio) {
-      audioBroadcast.stop();
-      setIsPlayingAudio(false);
-    } else {
-      setAudioError(null);
-      audioBroadcast.speak(
-        report.fullScriptText,
-        () => setIsPlayingAudio(true),
-        () => setIsPlayingAudio(false),
-        (err) => {
-          setIsPlayingAudio(false);
-          setAudioError(typeof err === "string" ? err : "Speech synthesis error.");
-        },
-        currentMeta.bcp47,
-        report.phoneticScriptText
-      );
-    }
-  };
-
-  const handleCopyReport = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(
-        `${report.headline}\nBulletin Code: ${report.bulletinCode}\nTimestamp: ${report.publishedTime}\n\n${report.situationSummary}\n\nTravel Advisory: ${report.travelAdvisory}`
-      );
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
 
   // Location-specific, genuine weather news articles
   const localizedArticles = useMemo(
@@ -109,229 +69,70 @@ export const LiveWeatherNewsSection: React.FC<LiveWeatherNewsSectionProps> = ({
     return matchesCategory && matchesSearch;
   });
 
-  const ratingColor =
-    report.outdoorSafetyRating === "Hazardous"
-      ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-      : report.outdoorSafetyRating === "Moderate Caution"
-      ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-      : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-
   return (
     <div className="flex flex-col gap-6">
-      {/* SECTION 1: Local Synoptic Live Broadcast Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl border border-white/10 relative overflow-hidden"
-      >
-        {/* Background glow badge */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Top Header of the Bulletin */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10 relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 shadow-lg shadow-rose-500/10">
-              <Radio size={22} className="animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-rose-400">
-                  {t("newsDeskTitle")}
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-mono">
-                  {report.bulletinCode}
-                </span>
-              </div>
-              <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white mt-0.5">
-                {report.headline}
-              </h2>
-            </div>
-          </div>
-
-          {/* Action buttons: Speech Audio & Copy */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+      {/* Top Location Bar: Quick Location Switcher for Live News */}
+      <div className="glass-panel rounded-2xl p-3 md:p-4 backdrop-blur-xl border border-white/10 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {onBackToForecast && (
             <button
-              onClick={handleToggleAudio}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all border shadow-lg ${
-                isPlayingAudio
-                  ? "bg-rose-500 text-white border-rose-400 animate-pulse"
-                  : "bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border-sky-500/30"
-              }`}
+              onClick={onBackToForecast}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-semibold transition-all"
             >
-              {isPlayingAudio ? (
-                <>
-                  <Square size={14} className="fill-current" />
-                  <span>{t("stopBroadcast")}</span>
-                </>
-              ) : (
-                <>
-                  <Play size={14} className="fill-current" />
-                  <span>{t("listenAudio")}</span>
-                </>
-              )}
+              <ArrowLeft size={14} />
+              <span>{t("forecastDashboard")}</span>
             </button>
+          )}
 
-            <button
-              onClick={handleCopyReport}
-              title={t("copySummary")}
-              className="p-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors border border-white/5"
-            >
-              {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
-            </button>
+          <div className="flex items-center gap-1.5 text-xs text-slate-300 font-medium px-2.5 py-1 rounded-xl bg-white/5 border border-white/10">
+            <MapPin size={13} className="text-rose-400 shrink-0" />
+            <span className="text-slate-400">{t("activeCounty") || "Location"}:</span>
+            <span className="font-semibold text-white">{locationDisplayName}</span>
           </div>
         </div>
 
-        {/* Audio Waveform Animation if playing */}
-        {isPlayingAudio && (
-          <div className="my-4 px-4 py-3 rounded-2xl bg-rose-950/30 border border-rose-500/30 flex items-center justify-between text-xs text-rose-200">
-            <div className="flex items-center gap-3">
-              <div className="flex items-end gap-1 h-5">
-                {[40, 80, 50, 100, 70, 90, 60, 30].map((h, i) => (
-                  <span
-                    key={i}
-                    className="w-1 bg-rose-400 rounded-full animate-bounce"
-                    style={{
-                      height: `${h}%`,
-                      animationDelay: `${i * 0.15}s`,
-                    }}
-                  />
-                ))}
-              </div>
-              <span>
-                {currentMeta.flag} {t("liveAudioBroadcasting")} ({currentMeta.name}) -{" "}
-                <strong>{report.locationName}</strong>...
-              </span>
-            </div>
-            <button
-              onClick={() => audioBroadcast.stop()}
-              className="text-xs text-rose-300 hover:underline"
-            >
-              {t("mute")}
-            </button>
+        {pinnedCities && pinnedCities.length > 0 && onSelectCity && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full">
+            <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap hidden sm:inline mr-1">
+              {t("favorites") || "Locations"}:
+            </span>
+            {pinnedCities.map((c) => {
+              const isCurrent =
+                c.name.toLowerCase() === weather.city.toLowerCase() ||
+                (c.lat === weather.lat && c.lon === weather.lon);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => onSelectCity(c)}
+                  className={`text-xs px-2.5 py-1 rounded-xl whitespace-nowrap transition-all border ${
+                    isCurrent
+                      ? "bg-rose-500/25 text-rose-200 border-rose-500/40 font-semibold shadow-sm"
+                      : "bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border-white/10"
+                  }`}
+                >
+                  {localizeLocationName(c.name, currentLang)}
+                </button>
+              );
+            })}
           </div>
         )}
+      </div>
 
-        {audioError && (
-          <div className="my-3 p-3 rounded-xl bg-amber-500/20 text-amber-200 text-xs flex items-center gap-2">
-            <VolumeX size={15} />
-            <span>{audioError}</span>
-          </div>
-        )}
+      {/* FEATURED: Local News Reporter Desk & Day-to-Day Stories */}
+      <LocalNewsReporterDesk
+        weather={weather}
+        daily={daily}
+        unit={unit}
+        onOpenReportModal={onOpenReportModal}
+      />
 
-        {/* Situation Summary & Outdoor Safety Rating */}
-        <div className="my-5 flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-white/5 border border-white/10">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Volume2 size={13} />
-              <span>
-                {t("synopticAssessment")} • {report.publishedTime}
-              </span>
-            </div>
-            <p className="text-sm md:text-base text-slate-200 font-medium leading-relaxed">
-              {report.situationSummary}
-            </p>
-          </div>
+      {/* Surrounding Localities Live News Channel Desk */}
+      <SurroundingAreasDesk
+        weather={weather}
+        unit={unit}
+      />
 
-          <div className="shrink-0 flex md:flex-col items-center md:items-end justify-between md:justify-center border-t md:border-t-0 md:border-l border-white/10 pt-3 md:pt-0 md:pl-5">
-            <span className="text-[11px] text-slate-400 uppercase font-semibold">
-              {t("activityRating")}
-            </span>
-            <span
-              className={`text-xs md:text-sm font-bold px-3 py-1.5 rounded-xl border mt-1 ${ratingColor}`}
-            >
-              {report.outdoorSafetyRating === "Optimal"
-                ? t("optimal")
-                : report.outdoorSafetyRating === "Favorable"
-                ? t("favorable")
-                : report.outdoorSafetyRating === "Moderate Caution"
-                ? t("moderateCaution")
-                : t("hazardous")}
-            </span>
-          </div>
-        </div>
-
-        {/* 4 Meteorological Dynamics Tiles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-5">
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
-              <Thermometer size={15} />
-              <span>{t("thermalProfile")}</span>
-            </div>
-            <p className="text-xs text-slate-300 leading-normal">
-              {report.atmosphericDynamics.thermalTrend}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
-              <Wind size={15} />
-              <span>{t("windDynamics")}</span>
-            </div>
-            <p className="text-xs text-slate-300 leading-normal">
-              {report.atmosphericDynamics.windConditions}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
-              <CloudRain size={15} />
-              <span>{t("precipRisk")}</span>
-            </div>
-            <p className="text-xs text-slate-300 leading-normal">
-              {report.atmosphericDynamics.precipitationRisk}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
-              <Gauge size={15} />
-              <span>{t("barometricColumn")}</span>
-            </div>
-            <p className="text-xs text-slate-300 leading-normal">
-              {report.atmosphericDynamics.pressureAnalysis}
-            </p>
-          </div>
-        </div>
-
-        {/* Highway & Commute Advisory */}
-        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-start gap-3 my-4">
-          <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 shrink-0 mt-0.5">
-            <Car size={18} />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-sky-300 uppercase tracking-wider">
-              {t("transitGuidance")}
-            </div>
-            <p className="text-xs md:text-sm text-slate-200 mt-0.5 leading-relaxed">
-              {report.travelAdvisory}
-            </p>
-          </div>
-        </div>
-
-        {/* Safety checklist items */}
-        <div className="pt-3 border-t border-white/10">
-          <div className="text-xs font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
-            <CheckCircle size={14} className="text-emerald-400" />
-            <span>
-              {t("safetyChecklist")} ({weather.county || weather.city})
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            {report.safetyChecklist.map((item, i) => (
-              <div
-                key={i}
-                className="text-[11px] text-slate-300 bg-white/5 px-3 py-2 rounded-xl border border-white/5 flex items-center gap-2"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                <span>{item}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </motion.div>
-
-      {/* SECTION 2: Global Breaking Weather News Feed */}
+      {/* SECTION: Global Breaking Weather News Feed */}
       <div className="space-y-4">
         {/* News Feed Header & Filter Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -412,10 +213,10 @@ export const LiveWeatherNewsSection: React.FC<LiveWeatherNewsSectionProps> = ({
                     <span
                       className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg border ${sevBadge}`}
                     >
-                      {article.severity}
+                      {getSeverityLabel(article.severity, currentLang)}
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      {article.publishedTime}
+                      {formatLocalizedTimeAgo(article.publishedTime, currentLang)}
                     </span>
                   </div>
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Send,
@@ -18,7 +19,8 @@ import {
   type CrowdReportItem,
 } from "../../services/crowdFeedbackService";
 import { playAlertChime } from "../../services/nowcastAlertService";
-import { formatLocalizedNumber } from "../../services/i18n";
+import { formatLocalizedNumber, formatLocalizedTimeAgo, localizeLocationName } from "../../services/i18n";
+import { getUiExtrasStrings } from "../../services/uiExtrasI18n";
 
 interface CrowdWeatherReportModalProps {
   isOpen: boolean;
@@ -40,6 +42,7 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
   onReportSubmitted,
 }) => {
   const { currentLang, t } = useLanguage();
+  const extras = getUiExtrasStrings(currentLang);
 
   const [selectedCondition, setSelectedCondition] = useState<
     "Rain" | "Clear" | "Thunderstorm" | "Fog" | "Snow" | "High Wind"
@@ -118,8 +121,8 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
     onReportSubmitted?.(rep);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div
         className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-white/15 bg-slate-900/95 p-5 md:p-6 shadow-2xl text-white"
         onClick={(e) => e.stopPropagation()}
@@ -134,7 +137,7 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
               <h3 className="text-lg font-bold text-white tracking-tight">
                 {t("reportWeather")}
               </h3>
-              <p className="text-xs text-white/60">{locationName}</p>
+              <p className="text-xs text-white/60">{localizeLocationName(locationName, currentLang)}</p>
             </div>
           </div>
 
@@ -157,7 +160,7 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
               {t("reportSuccess")}
             </h4>
             <p className="text-sm text-white/70 max-w-sm mx-auto mb-6">
-              Your live feedback has been incorporated into the real-time forecast calibration algorithm.
+              {extras.feedbackCalibratedDesc}
             </p>
             <button
               onClick={onClose}
@@ -199,21 +202,25 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
             {/* Intensity Selector */}
             <div>
               <label className="block text-xs font-semibold text-white/70 mb-1.5">
-                Observed Intensity
+                {extras.observedIntensityLabel}
               </label>
               <div className="grid grid-cols-3 gap-2">
-                {(["Light", "Moderate", "Severe"] as const).map((lvl) => (
+                {([
+                  { key: "Light", label: extras.intensityLight },
+                  { key: "Moderate", label: extras.intensityModerate },
+                  { key: "Severe", label: extras.intensitySevere },
+                ] as const).map((lvl) => (
                   <button
-                    key={lvl}
+                    key={lvl.key}
                     type="button"
-                    onClick={() => setSelectedIntensity(lvl)}
+                    onClick={() => setSelectedIntensity(lvl.key)}
                     className={`py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
-                      selectedIntensity === lvl
+                      selectedIntensity === lvl.key
                         ? "bg-indigo-600/30 border-indigo-400 text-indigo-200 font-bold"
                         : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
                     }`}
                   >
-                    {lvl}
+                    {lvl.label}
                   </button>
                 ))}
               </div>
@@ -252,7 +259,7 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
                   <span className="font-medium text-white/90">{r.label}</span>
                 </div>
                 <div className="flex items-center gap-2 text-white/50 text-[11px]">
-                  <span>{r.timeAgoStr}</span>
+                  <span>{formatLocalizedTimeAgo(r.timeAgoStr, currentLang)}</span>
                   <span className="flex items-center gap-0.5 text-emerald-400/90 font-semibold">
                     <ThumbsUp className="w-3 h-3" />
                     {formatLocalizedNumber(r.upvotes, currentLang)}
@@ -265,4 +272,6 @@ export const CrowdWeatherReportModal: React.FC<CrowdWeatherReportModalProps> = (
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalContent, document.body) : null;
 };

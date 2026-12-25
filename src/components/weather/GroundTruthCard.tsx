@@ -12,6 +12,7 @@ import {
 import { useLanguage } from "../../context/LanguageContext";
 import type { GroundTruthCalibration } from "../../services/groundTruthService";
 import { formatLocalizedNumber, translateCondition, localizeLocationName } from "../../services/i18n";
+import { getUiExtrasStrings } from "../../services/uiExtrasI18n";
 
 interface GroundTruthCardProps {
   calibration: GroundTruthCalibration;
@@ -25,9 +26,10 @@ export const GroundTruthCard: React.FC<GroundTruthCardProps> = ({
   onToggleAutoCorrect,
 }) => {
   const { currentLang, t } = useLanguage();
+  const extras = getUiExtrasStrings(currentLang);
   const [expanded, setExpanded] = useState<boolean>(false);
 
-  const { station, discrepancyDetected, discrepancySummary, confidenceScore } = calibration;
+  const { station, discrepancyDetected, confidenceScore } = calibration;
 
   const localizedDistance = formatLocalizedNumber(station.distanceKm, currentLang);
   const localizedConfidence = formatLocalizedNumber(confidenceScore, currentLang);
@@ -50,27 +52,20 @@ export const GroundTruthCard: React.FC<GroundTruthCardProps> = ({
   }, [station.stationName, currentLang]);
 
   const localizedStationType = useMemo(() => {
-    if (currentLang === "kn") {
-      const type = station.stationType.toLowerCase();
-      if (type.includes("airport") || type.includes("metar")) return "ವಿಮಾನ ನಿಲ್ದಾಣ ಅಧಿಕೃತ ಸಂವೇದಕ (METAR)";
-      if (type.includes("caaqms")) return "ಅಧಿಕೃತ ವಾಯು ಮಾಲಿನ್ಯ ನಿಗಾ ಕೇಂದ್ರ (CAAQMS)";
-      return "ಸ್ವಯಂಚಾಲಿತ ಹವಾಮಾನ ಕೇಂದ್ರ";
-    }
-    return station.stationType;
-  }, [station.stationType, currentLang]);
+    const type = station.stationType.toLowerCase();
+    if (type.includes("airport") || type.includes("metar")) return extras.stationAirportType;
+    if (type.includes("caaqms")) return extras.stationCaaqmsType;
+    return extras.stationAwsType;
+  }, [station.stationType, extras]);
 
   const localizedSummary = useMemo(() => {
-    if (currentLang === "kn") {
-      const deltaStr = (Math.abs(station.observedTemp - calibration.rawForecastTemp)).toFixed(1);
-      const obsTempKn = formatLocalizedNumber(station.observedTemp.toFixed(1), currentLang);
-      const deltaKn = formatLocalizedNumber(deltaStr, currentLang);
-      if (discrepancyDetected) {
-        return `ಕೇಂದ್ರ ${station.stationCode} ಸಂವೇದಕಗಳು ನೈಜ ತಾಪಮಾನವನ್ನು ${obsTempKn}°C ಎಂದು ನಿಖರವಾಗಿ ದಾಖಲಿಸಿವೆ (${deltaKn}°C ವ್ಯತ್ಯಾಸ ಸರಿಪಡಿಸಲಾಗಿದೆ). ನೈಜ ನೆಲದ ದತ್ತಾಂಶಕ್ಕೆ ಅನುಗುಣವಾಗಿ ಮಾಪನಾಂಕ ನಿರ್ಣಯಿಸಲಾಗಿದೆ.`;
-      }
-      return `ಕೇಂದ್ರ ${station.stationCode} ಸಂವೇದಕಗಳು ನಿಖರವಾದ ಸ್ಥಳೀಯ ಹವಾಮಾನವನ್ನು ಖಚಿತಪಡಿಸಿವೆ.`;
+    const deltaStr = `${formatLocalizedNumber(Math.abs(station.observedTemp - calibration.rawForecastTemp).toFixed(1), currentLang)}°C`;
+    const obsTempStrLocal = `${formatLocalizedNumber(station.observedTemp.toFixed(1), currentLang)}°C`;
+    if (discrepancyDetected) {
+      return extras.stationCalibratedSummary(station.stationCode, obsTempStrLocal, deltaStr);
     }
-    return discrepancySummary;
-  }, [discrepancySummary, currentLang, station, calibration, discrepancyDetected]);
+    return extras.stationConfirmedSummary(station.stationCode);
+  }, [currentLang, station, calibration, discrepancyDetected, extras]);
 
   return (
     <div className="w-full rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl p-4 md:p-5 shadow-xl transition-all duration-300 mb-4">
@@ -126,7 +121,7 @@ export const GroundTruthCard: React.FC<GroundTruthCardProps> = ({
           <button
             onClick={() => setExpanded(!expanded)}
             className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors"
-            aria-label="Toggle details"
+            aria-label={t("calibrationDetails")}
           >
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
@@ -158,7 +153,7 @@ export const GroundTruthCard: React.FC<GroundTruthCardProps> = ({
               <div className="text-2xl font-black text-white/80">{rawTempStr}</div>
             </div>
             <p className="text-xs text-white/50 mt-1.5">
-              Standard numerical weather prediction calculation prior to ground sensor telemetry calibration.
+              {extras.rawForecastDesc}
             </p>
           </div>
 
@@ -183,19 +178,19 @@ export const GroundTruthCard: React.FC<GroundTruthCardProps> = ({
 
             <div className="grid grid-cols-3 gap-2 mt-3 pt-2 border-t border-emerald-500/20 text-[11px] text-white/80">
               <div>
-                <span className="text-white/50 block">Precipitation</span>
+                <span className="text-white/50 block">{extras.precipitationLabel}</span>
                 <span className="font-semibold text-emerald-300">
                   {formatLocalizedNumber(station.precipitationRate, currentLang)} mm/h
                 </span>
               </div>
               <div>
-                <span className="text-white/50 block">Humidity</span>
+                <span className="text-white/50 block">{t("humidity")}</span>
                 <span className="font-semibold text-emerald-300">
                   {formatLocalizedNumber(station.observedHumidity, currentLang)}%
                 </span>
               </div>
               <div>
-                <span className="text-white/50 block">Sensor Quality</span>
+                <span className="text-white/50 block">{extras.sensorQualityLabel}</span>
                 <span className="font-semibold text-emerald-300">
                   {formatLocalizedNumber(station.qualityIndex, currentLang)}%
                 </span>
